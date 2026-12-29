@@ -1,0 +1,46 @@
+name: Avisos de AEMET
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['herramientas/avisos.mjs', '.github/workflows/avisos.yml']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar los avisos
+        run: node herramientas/avisos.mjs /tmp/avisos.json
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+      - name: Comprobar la reserva de OpenData
+        if: github.event_name != 'schedule'
+        continue-on-error: true
+        run: node herramientas/avisos.mjs --prueba-opendata
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+      # La rama «datos» guarda un solo commit: así el historial no crece cada media hora.
+      - name: Publicar en la rama datos
+        run: |
+          mkdir /tmp/datos && cp /tmp/avisos.json /tmp/datos/ && cd /tmp/datos
+          git init -q -b datos
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add avisos.json && git commit -qm "Avisos de AEMET"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" datos
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # GitHub pausa las tareas programadas tras 60 días sin actividad; esto la mantiene activa.
+      - name: Mantener activa la tarea
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/avisos.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
