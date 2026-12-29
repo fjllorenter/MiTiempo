@@ -284,7 +284,7 @@ function escenariosV(E, ds) {
   };
   const unico = E.lista.length === 1;
   return el('section', { class: 'bloque' }, el('h2', {}, unico ? 'Un solo escenario' : `${E.lista.length} escenarios posibles`), el('p', {}, unico ? `Los ${E.n} miembros que llegan al ${dia(ds[E.b - 1].f).todo.toLowerCase()} no forman grupos separados: varían en torno a una misma evolución.` : `Los ${E.n} miembros que llegan al ${dia(ds[E.b - 1].f).todo.toLowerCase()} se agrupan por temperatura, presión y lluvia desde el ${dia(ds[E.a].f).todo.toLowerCase()}.`),
-    el('div', { class: 'esc' }, E.lista.map((l, i) => { const ll = l.lluvia.reduce((a, b) => a + b, 0), pm = l.presion.reduce((a, b) => a + b, 0) / n; return el('article', { class: 'tarj' }, el('h3', {}, unico ? 'Evolución media' : `Escenario ${i + 1}`, el('b', {}, pct(l.peso))), g(l), el('p', { class: 'sub' }, `Lluvia media ${num(ll, 1)} mm · presión media ${num(pm)} hPa`), !unico && el('p', { class: 'sub' }, Object.entries(l.sis).map(([k, v]) => `${A.nombreModelo(k)} ${v}`).join(' · '))); })));
+    el('div', { class: 'esc' }, E.lista.map((l, i) => { const ll = l.lluvia.reduce((a, b) => a + b, 0), pm = l.presion.reduce((a, b) => a + b, 0) / n; return el('article', { class: 'tarj' }, el('h3', {}, unico ? 'Evolución media' : `Escenario ${i + 1}`, !unico && el('b', {}, pct(l.peso))), g(l), el('p', { class: 'sub' }, `Lluvia media ${num(ll, 1)} mm · presión media ${num(pm)} hPa`), !unico && el('p', { class: 'sub' }, Object.entries(l.sis).map(([k, v]) => `${A.nombreModelo(k)} ${v}`).join(' · '))); })));
 }
 const metodo = () => el('details', { class: 'bloque' }, el('summary', {}, 'Cómo se calcula'), ...[
   'Media y varianza: se calculan entre los modelos que tienen dato en cada hora o día, con el divisor n − 1. La desviación típica σ es su raíz y va en las unidades de la magnitud.',
@@ -293,7 +293,7 @@ const metodo = () => el('details', { class: 'bloque' }, el('summary', {}, 'Cómo
   'Sin conjuntos, la banda es el intervalo de predicción de la t de Student a partir de los modelos disponibles. Con menos de tres no se dibuja.',
   'Predictibilidad: 1 menos el cociente entre la varianza de la previsión y la varianza climática de esas fechas (reanálisis ERA5, 10 años, ±7 días). La lluvia usa el logaritmo de 1 + mm. El índice global pondera temperatura 35 %, lluvia 30 %, presión 20 % y viento 15 %. Es alta desde 70 y baja por debajo de 40.',
   'Escenarios: agrupación k-medias de los miembros. Solo se separan si los grupos se distinguen con claridad y cada uno reúne al menos el 10 %.',
-  'Limitaciones: las bandas no están calibradas con observaciones, y los conjuntos suelen quedarse algo cortos de dispersión en superficie. Las rachas de AIFS y AIGFS no existen, así que esa magnitud usa menos modelos. Los extremos diarios de los conjuntos salen de datos cada 3 horas.',
+  'Limitaciones: las bandas no están calibradas con observaciones, y los conjuntos suelen quedarse algo cortos de dispersión en superficie. Los modelos AIFS, AIGFS y GSM y los conjuntos AIFS-ENS y GEPS no dan rachas, así que esa magnitud cuenta con menos datos. Los extremos diarios de los conjuntos salen de datos cada 3 horas.',
 ].map(t => el('p', {}, t)));
 
 // ---------- Mapas de Windy ----------
