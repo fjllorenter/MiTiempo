@@ -5,9 +5,10 @@ import { hay, resumen, sol, IP } from './estadistica.js';
 import { MODELOS, CONJUNTOS, MAGNITUDES, ALTURA, CENTROS, MAG, DIRECCION } from './modelos.js';
 import { Meteograma, rumbo } from './meteograma.js';
 import { Mapa, encuadre, enForma, caja } from './mapa.js';
+import { vistaMapas } from './vistamapas.js';
 import { icono, deCodigo, deConsenso, NOMBRES, cargaImagenes } from './iconos.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const TABS = ['zona', 'prevision', 'modelos', 'fiabilidad', 'mapas', 'avisos'];
 const valido = l => l && Number.isFinite(l.lat) && Number.isFinite(l.lon) && l.n ? l : null;
 const S = {
@@ -296,19 +297,8 @@ const metodo = () => el('details', { class: 'bloque' }, el('summary', {}, 'Cómo
   'Limitaciones: las bandas no están calibradas con observaciones, y los conjuntos suelen quedarse algo cortos de dispersión en superficie. Los modelos AIFS, AIGFS y GSM y los conjuntos AIFS-ENS y GEPS no dan rachas, así que esa magnitud cuenta con menos datos. Los extremos diarios de los conjuntos salen de datos cada 3 horas.',
 ].map(t => el('p', {}, t)));
 
-// ---------- Mapas de Windy ----------
-const CAPAS = [['wind', 'Viento'], ['gust', 'Rachas'], ['rain', 'Lluvia y tormentas'], ['rainAccu', 'Lluvia acumulada'], ['temp', 'Temperatura'], ['clouds', 'Nubes'], ['pressure', 'Presión'], ['cape', 'CAPE'], ['snowAccu', 'Nieve nueva'], ['radar', 'Radar'], ['satellite', 'Satélite']];
-const PROD = [['ecmwf', 'ECMWF'], ['gfs', 'GFS'], ['icon', 'ICON']];
-async function vMapas(rep) {
-  if (rep && $('.windy')) return;
-  let l = S.lugar, z = 7;
-  if (!l && S.pais) { const p = await D.local('paises/' + S.pais).catch(() => null); if (S.tab !== 'mapas') return; if (p) { const b = S.pais === 'ES' ? [-9.5, 35.9, 4.4, 43.9] : encuadre(p); l = { n: p.n, lat: (b[1] + b[3]) / 2, lon: (b[0] + b[2]) / 2 }; z = 5; } }
-  l ??= { n: 'Mundo', lat: 30, lon: 0 }; if (l.n === 'Mundo') z = 3;
-  const capa = ajustes.get('capa', 'wind'), prod = ajustes.get('prod', 'ecmwf'), q = new URLSearchParams({ type: 'map', location: 'coordinates', metricRain: 'mm', metricTemp: '°C', metricWind: { kmh: 'km/h', ms: 'm/s', kt: 'kt' }[ajustes.get('viento', 'kmh')], zoom: z, overlay: capa, product: ['radar', 'satellite'].includes(capa) ? capa : prod, level: 'surface', lat: l.lat.toFixed(3), lon: l.lon.toFixed(3), ...(S.lugar && { detailLat: l.lat.toFixed(3), detailLon: l.lon.toFixed(3), detail: 'true', marker: 'true' }), pressure: 'true' });
-  const sel = (n, ops, v, k) => el('label', {}, n + ' ', el('select', { onchange: e => { ajustes.set(k, e.target.value); vMapas(); } }, ops.map(([a, t]) => el('option', { value: a, selected: a === v }, t))));
-  vista.replaceChildren(el('h1', {}, 'Mapas de Windy'), el('p', { class: 'sub' }, l.n), el('div', { class: 'fila' }, sel('Capa', CAPAS, capa, 'capa'), !['radar', 'satellite'].includes(capa) && sel('Modelo', PROD, prod, 'prod')), el('iframe', { class: 'windy', title: `Mapa de Windy de ${l.n}`, src: 'https://embed.windy.com/embed.html?' + q, loading: 'lazy', allow: 'fullscreen' }),
-    el('p', { class: 'nota', style: 'margin-top:8px' }, 'Mapa y gráfico servidos por ', el('a', { href: `https://www.windy.com/?${capa},${l.lat.toFixed(3)},${l.lon.toFixed(3)},${z}`, target: '_blank', rel: 'noopener' }, 'Windy.com'), '. No intervienen en los cálculos de MiTiempo.'));
-}
+// ---------- Mapas del tiempo ----------
+const vMapas = rep => vistaMapas({ vista, activa: () => S.tab === 'mapas', lugar: S.lugar, pais: S.pais, conv: () => conv(MAG.wind_speed_10m), tz: () => S.lugar ? S.d?.tz : null, rumbo, elige: async (lon, lat) => elige(await nombraPunto(lat, lon)) }, rep);
 
 // ---------- Vista de avisos ----------
 let diaAv = null;
@@ -361,8 +351,8 @@ function abreAjustes() {
     el('div', { class: 'campo' }, 'Viento', seg('Unidad de viento', [['kmh', 'km/h'], ['ms', 'm/s'], ['kt', 'nudos']], ajustes.get('viento', 'kmh'), v => { ajustes.set('viento', v); rep(); })),
     !puesta && el('div', { class: 'campo' }, instalar ? 'Instalar en este dispositivo' : ios ? 'Para instalarla: Compartir → Añadir a pantalla de inicio' : 'Para instalarla: menú del navegador → Instalar aplicación', instalar && el('button', { type: 'button', class: 'bt p', onclick: async () => { const i = instalar; instalar = null; await i.prompt(); dA.close(); } }, 'Instalar')),
     metodo(),
-    el('details', {}, el('summary', {}, 'Fuentes y licencias'), el('ul', {}, el('li', {}, 'Modelos y conjuntos: ', A1('https://open-meteo.com/', 'Open-Meteo.com'), ' (CC BY 4.0), con datos de ECMWF, DWD, NOAA, Météo-France, Met Office, ECCC, JMA y CMA. MiTiempo los combina y calcula su estadística.'), el('li', {}, 'Avisos: © AEMET. Información elaborada utilizando, entre otras, la obtenida de la ', A1('https://www.aemet.es/', 'Agencia Estatal de Meteorología'), '.'), el('li', {}, 'Climatología: ERA5, Copernicus Climate Change Service.'), el('li', {}, 'Mapas animados: ', A1('https://www.windy.com/', 'Windy.com'), '.'), el('li', {}, 'Contornos: Natural Earth. Localidades: GeoNames (CC BY 4.0).'))),
-    el('details', {}, el('summary', {}, 'Privacidad'), el('p', {}, 'MiTiempo no tiene servidor, cuentas ni anuncios. Tus lugares se guardan solo en este dispositivo. Para pedir los datos, las coordenadas del lugar elegido se envían a Open-Meteo y, si abres los mapas, a Windy.')),
+    el('details', {}, el('summary', {}, 'Fuentes y licencias'), el('ul', {}, el('li', {}, 'Modelos y conjuntos: ', A1('https://open-meteo.com/', 'Open-Meteo.com'), ' (CC BY 4.0), con datos de ECMWF, DWD, NOAA, Météo-France, Met Office, ECCC, JMA y CMA. MiTiempo los combina y calcula su estadística.'), el('li', {}, 'Avisos: © AEMET. Información elaborada utilizando, entre otras, la obtenida de la ', A1('https://www.aemet.es/', 'Agencia Estatal de Meteorología'), '.'), el('li', {}, 'Climatología: ERA5, Copernicus Climate Change Service.'), el('li', {}, 'Mapas: dibujados por MiTiempo con las mallas de los modelos que publica Open-Meteo.com (CC BY 4.0), que se leen con su biblioteca omfiles (licencia MIT).'), el('li', {}, 'Contornos: Natural Earth. Localidades: GeoNames (CC BY 4.0).'))),
+    el('details', {}, el('summary', {}, 'Privacidad'), el('p', {}, 'MiTiempo no tiene servidor, cuentas ni anuncios. Tus lugares se guardan solo en este dispositivo. Para pedir los datos, las coordenadas del lugar elegido se envían a Open-Meteo. Los mapas se bajan por trozos del almacén público de Open-Meteo en Amazon.')),
     el('p', { class: 'nota', style: 'margin-top:10px' }, `MiTiempo ${VERSION}. Los datos son orientativos: ante una situación de riesgo, sigue a AEMET y a Protección Civil.`));
   if (!dA.open) dA.showModal();
 }

@@ -1,7 +1,7 @@
 // Cambia VERSION en cada publicación: así los móviles descartan los archivos antiguos.
-const VERSION = 'mitiempo-1.0.0';
+const VERSION = 'mitiempo-1.1.0';
 const BASE = ['./', 'index.html', 'css/estilo.css', 'manifest.webmanifest', 'icons/icono.svg', 'icons/icono-192.png', 'datos/geo/mundo.json',
-  ...['app', 'analisis', 'datos', 'estadistica', 'iconos', 'mapa', 'meteograma', 'modelos', 'tema', 'util'].map(x => `js/${x}.js`)];
+  ...['app', 'analisis', 'datos', 'estadistica', 'iconos', 'mapa', 'meteograma', 'modelos', 'tema', 'util', 'clima', 'mallas', 'vistamapas', 'lector/trabajador', 'lector/om_lector', 'lector/formato', 'lector/runtime'].map(x => `js/${x}.js`), 'js/lector/om_file_format.wasm'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mitiempo-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
